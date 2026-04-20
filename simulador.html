@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador PcD — Aposentadoria</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg: #f5f3ef; --card: #ffffff; --ink: #1c1a17; --ink2: #5c5852; --ink3: #9c9890;
+  --rule: #e8e4dc; --accent: #2c4a3e; --accent2: #3d6b5a; --accent-lt: #e8f0ec;
+  --grave: #8b1a1a; --grave-bg: #fdf0f0; --grave-br: #e0a0a0;
+  --medio: #7a4a10; --medio-bg: #fdf5e8; --medio-br: #e8c080;
+  --leve:  #14367a; --leve-bg:  #edf2fd; --leve-br:  #90aae0;
+  --esp:   #5a1a7a; --esp-bg:   #f5edfb; --esp-br:   #c8a0e8;
+  --pcd:   #1a4a5a; --pcd-bg:   #edf5f8; --pcd-br:   #80b0c8;
+  --warn-bg: #fffbe6; --warn-br: #ddc000; --warn-tx: #5a4a00;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Source Sans 3',sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; }
+
+/* HEADER */
+header { background:var(--accent); color:#fff; padding:24px 40px 20px; }
+.hd-top { display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; }
+header h1 { font-family:'Playfair Display',serif; font-size:22px; font-weight:600; line-height:1.2; }
+header h1 em { font-style:italic; opacity:.6; font-weight:400; }
+.hd-sub { font-size:10px; opacity:.5; margin-top:4px; letter-spacing:.6px; text-transform:uppercase; }
+.hd-btns { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.btn-hd { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22); color:#fff; border-radius:7px; padding:7px 14px; font-size:12px; font-family:'Source Sans 3',sans-serif; cursor:pointer; transition:background .15s; }
+.btn-hd:hover { background:rgba(255,255,255,.2); }
+.btn-hd.destaque { background:rgba(255,255,255,.22); font-weight:600; }
+.btn-hd.salvo { background:rgba(100,220,140,.25); border-color:rgba(100,220,140,.5); }
+
+/* META BAR */
+.meta-bar { background:var(--accent2); padding:12px 40px; display:flex; gap:20px; flex-wrap:wrap; align-items:center; }
+.meta-field { display:flex; flex-direction:column; gap:2px; }
+.meta-lbl { font-size:9px; letter-spacing:1.5px; text-transform:uppercase; color:rgba(255,255,255,.5); }
+.meta-in { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); border-radius:6px; padding:5px 10px; color:#fff; font-family:'Source Sans 3',sans-serif; font-size:13px; }
+.meta-in::placeholder { color:rgba(255,255,255,.3); }
+.meta-in:focus { outline:none; background:rgba(255,255,255,.18); }
+select.meta-in option { color:#000; background:#fff; }
+
+/* LAYOUT */
+.main { max-width:1000px; margin:0 auto; padding:24px 24px 140px; }
+
+/* INSTRUÇÕES */
+.instrucoes { background:var(--card); border:1px solid var(--rule); border-radius:10px; padding:14px 18px; margin-bottom:20px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+.inst-item { display:flex; gap:9px; align-items:flex-start; }
+.inst-num { width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; flex-shrink:0; margin-top:1px; }
+.inst-txt { font-size:11.5px; color:var(--ink2); line-height:1.5; }
+.inst-txt strong { color:var(--ink); }
+
+/* TIPO CARDS */
+.tipos-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:16px; }
+.tipo-card { border:2px solid var(--rule); border-radius:9px; padding:10px 12px; cursor:pointer; transition:all .15s; background:var(--card); user-select:none; }
+.tipo-card:hover { border-color:var(--accent2); }
+.tipo-card.comum    { --tc:var(--ink);  --tb:var(--rule); }
+.tipo-card.especial { --tc:var(--esp);  --tb:var(--esp-br); }
+.tipo-card.pcd      { --tc:var(--pcd);  --tb:var(--pcd-br); }
+.tipo-card.active   { border-color:var(--tb); box-shadow:0 0 0 3px color-mix(in srgb,var(--tb) 30%,transparent); }
+.tc-icon  { font-size:16px; margin-bottom:4px; }
+.tc-label { font-size:11.5px; font-weight:600; color:var(--tc); }
+.tc-sub   { font-size:10px; color:var(--ink3); margin-top:2px; line-height:1.3; }
+
+/* FORMULÁRIO */
+.periodo-form { background:var(--card); border:1px solid var(--rule); border-radius:10px; padding:16px 18px; margin-bottom:14px; }
+.pf-title { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:var(--ink3); margin-bottom:12px; }
+.pf-row { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end; }
+.pf-row-ext { display:grid; grid-template-columns:1fr 1fr auto; gap:10px; align-items:end; margin-top:10px; }
+.pf-field { display:flex; flex-direction:column; gap:4px; }
+.pf-lbl { font-size:10px; font-weight:500; color:var(--ink3); }
+.pf-in { border:1.5px solid var(--rule); border-radius:7px; padding:7px 10px; font-size:13px; font-family:'Source Sans 3',sans-serif; color:var(--ink); background:var(--bg); transition:border .12s; }
+.pf-in:focus { outline:none; border-color:var(--accent2); background:#fff; }
+.grau-btns { display:flex; gap:5px; flex-wrap:wrap; }
+.grau-btn { padding:7px 12px; border-radius:7px; border:1.5px solid var(--rule); font-size:11.5px; font-weight:600; cursor:pointer; font-family:'Source Sans 3',sans-serif; background:var(--bg); color:var(--ink2); transition:all .12s; }
+.grau-btn.grave.sel { background:var(--grave-bg); color:var(--grave); border-color:var(--grave-br); }
+.grau-btn.medio.sel { background:var(--medio-bg); color:var(--medio); border-color:var(--medio-br); }
+.grau-btn.leve.sel  { background:var(--leve-bg);  color:var(--leve);  border-color:var(--leve-br); }
+
+/* Concomitante toggle */
+.concom-wrap { display:none; background:var(--esp-bg); border:1px solid var(--esp-br); border-radius:8px; padding:10px 14px; margin-top:10px; }
+.concom-wrap label { font-size:12px; color:var(--esp); font-weight:600; cursor:pointer; display:flex; align-items:center; gap:8px; }
+.concom-wrap input[type=checkbox] { width:16px; height:16px; cursor:pointer; accent-color:var(--esp); }
+.concom-sub { font-size:11px; color:var(--ink3); margin-top:4px; margin-left:24px; line-height:1.4; }
+.concom-grau-wrap { margin-top:8px; margin-left:24px; display:none; }
+.concom-grau-wrap .pf-lbl { margin-bottom:4px; }
+
+.btn-add { padding:7px 18px; background:var(--accent); color:#fff; border:none; border-radius:7px; font-size:13px; font-weight:600; cursor:pointer; font-family:'Source Sans 3',sans-serif; white-space:nowrap; transition:background .12s; align-self:flex-end; }
+.btn-add:hover { background:var(--accent2); }
+
+/* LISTA */
+.section-title-row { display:flex; align-items:center; justify-content:space-between; margin:20px 0 10px; }
+.section-title { font-family:'Playfair Display',serif; font-size:16px; font-weight:600; }
+.periodos-lista { display:flex; flex-direction:column; gap:7px; margin-bottom:18px; }
+.periodo-item { background:var(--card); border:1px solid var(--rule); border-radius:9px; padding:12px 14px; display:flex; align-items:center; gap:10px; }
+.pi-stripe { width:4px; height:38px; border-radius:2px; flex-shrink:0; }
+.pi-stripe.comum     { background:var(--accent); }
+.pi-stripe.esp15     { background:#4a0a6a; }
+.pi-stripe.esp20     { background:#6a1a8a; }
+.pi-stripe.esp25     { background:var(--esp); }
+.pi-stripe.pcd_grave { background:var(--grave); }
+.pi-stripe.pcd_medio { background:var(--medio); }
+.pi-stripe.pcd_leve  { background:var(--leve); }
+.pi-info { flex:1; }
+.pi-tipo { font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; }
+.pi-tipo.comum    { color:var(--accent); }
+.pi-tipo.esp15, .pi-tipo.esp20, .pi-tipo.esp25 { color:var(--esp); }
+.pi-tipo.pcd_grave { color:var(--grave); }
+.pi-tipo.pcd_medio { color:var(--medio); }
+.pi-tipo.pcd_leve  { color:var(--leve); }
+.pi-datas { font-size:12px; color:var(--ink2); margin-top:2px; }
+.pi-concom { font-size:10px; color:var(--esp); margin-top:2px; font-style:italic; }
+.pi-tempo { font-family:'Playfair Display',serif; font-size:16px; font-weight:600; min-width:110px; text-align:right; }
+.pi-tempo-sub { font-size:9.5px; color:var(--ink3); text-align:right; margin-top:1px; }
+.btn-del { width:26px; height:26px; border-radius:50%; border:1px solid var(--rule); background:var(--bg); cursor:pointer; color:var(--ink3); font-size:13px; display:flex; align-items:center; justify-content:center; transition:all .12s; flex-shrink:0; }
+.btn-del:hover { background:var(--grave-bg); color:var(--grave); border-color:var(--grave-br); }
+.empty-msg { text-align:center; padding:28px; color:var(--ink3); font-size:13px; border:2px dashed var(--rule); border-radius:10px; }
+
+/* STICKY */
+.resultado-sticky { position:sticky; bottom:0; background:var(--accent); color:#fff; padding:11px 40px; display:flex; align-items:center; gap:18px; flex-wrap:wrap; box-shadow:0 -4px 20px rgba(0,0,0,.25); z-index:100; }
+.res-block { display:flex; flex-direction:column; gap:1px; }
+.res-lbl { font-size:9px; color:rgba(255,255,255,.5); text-transform:uppercase; letter-spacing:1px; }
+.res-val { font-family:'Playfair Display',serif; font-size:20px; line-height:1.1; }
+.res-sep { width:1px; height:38px; background:rgba(255,255,255,.15); flex-shrink:0; }
+.graus-row { display:flex; gap:5px; flex-wrap:wrap; align-items:center; }
+.grau-badge { padding:4px 10px; border-radius:6px; font-size:10.5px; font-weight:700; white-space:nowrap; }
+.grau-badge.grave { background:var(--grave-bg); color:var(--grave); }
+.grau-badge.medio { background:var(--medio-bg); color:var(--medio); }
+.grau-badge.leve  { background:var(--leve-bg);  color:var(--leve); }
+.grau-badge.nd    { background:rgba(255,255,255,.1); color:rgba(255,255,255,.5); }
+
+/* PAINÉIS RESULTADO */
+.resultado-panel { background:var(--card); border:1px solid var(--rule); border-radius:12px; padding:22px 26px; margin-bottom:18px; }
+.rp-title { font-family:'Playfair Display',serif; font-size:17px; font-weight:600; margin-bottom:18px; display:flex; align-items:center; gap:9px; }
+.rp-title::before { content:''; display:block; width:4px; height:20px; background:var(--accent); border-radius:2px; }
+.grau-row { display:grid; grid-template-columns:130px 1fr auto; gap:10px; align-items:center; padding:12px 0; border-bottom:1px solid var(--rule); }
+.grau-row:last-child { border-bottom:none; }
+.gr-label { display:flex; flex-direction:column; gap:2px; }
+.gr-nome { font-size:12.5px; font-weight:700; }
+.gr-nome.grave { color:var(--grave); }
+.gr-nome.medio { color:var(--medio); }
+.gr-nome.leve  { color:var(--leve); }
+.gr-req  { font-size:10.5px; color:var(--ink3); }
+.gr-bar-track { background:var(--bg); border-radius:4px; height:9px; overflow:hidden; }
+.gr-bar-fill { height:9px; border-radius:4px; transition:width .4s ease; }
+.gr-bar-fill.grave { background:var(--grave); }
+.gr-bar-fill.medio { background:var(--medio); }
+.gr-bar-fill.leve  { background:var(--leve); }
+.gr-bar-lbl-row { display:flex; justify-content:space-between; margin-top:2px; }
+.gr-bar-lbl { font-size:9px; color:var(--ink3); }
+.gr-nums { text-align:right; min-width:150px; }
+.gr-tempo-conv { font-family:'Playfair Display',serif; font-size:16px; font-weight:600; }
+.gr-falta.ok    { font-size:10.5px; color:#1a6a3a; font-weight:600; margin-top:2px; }
+.gr-falta.falta { font-size:10.5px; color:var(--ink3); margin-top:2px; }
+.gr-proj { font-size:10px; color:var(--accent2); margin-top:2px; font-weight:500; }
+.detalhe-panel { background:var(--card); border:1px solid var(--rule); border-radius:12px; padding:22px 26px; margin-bottom:18px; }
+.detalhe-table { width:100%; border-collapse:collapse; font-size:12px; }
+.detalhe-table th { text-align:left; padding:7px 10px; background:var(--bg); font-size:9.5px; text-transform:uppercase; letter-spacing:1px; color:var(--ink3); font-weight:600; border-bottom:1px solid var(--rule); }
+.detalhe-table td { padding:8px 10px; border-bottom:1px solid var(--rule); }
+.detalhe-table tr:last-child td { border-bottom:none; }
+.detalhe-table tr:hover td { background:var(--bg); }
+.td-tipo { font-weight:600; font-size:10.5px; }
+.td-num { font-family:'Playfair Display',serif; font-size:13px; text-align:right; }
+.total-row td { font-weight:700; background:var(--accent-lt) !important; }
+.req-panel { background:var(--card); border:1px solid var(--rule); border-radius:12px; padding:18px 26px; margin-bottom:18px; }
+.req-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:12px; }
+.req-col-title { font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--ink3); margin-bottom:8px; }
+.req-item { display:flex; justify-content:space-between; align-items:center; padding:7px 11px; border-radius:7px; margin-bottom:5px; }
+.req-item.grave { background:var(--grave-bg); }
+.req-item.medio { background:var(--medio-bg); }
+.req-item.leve  { background:var(--leve-bg); }
+.req-item-lbl { font-size:11.5px; font-weight:600; }
+.req-item-lbl.grave { color:var(--grave); }
+.req-item-lbl.medio { color:var(--medio); }
+.req-item-lbl.leve  { color:var(--leve); }
+.req-item-val { font-size:11.5px; color:var(--ink2); }
+.warn-box { background:var(--warn-bg); border:1px solid var(--warn-br); border-radius:8px; padding:12px 14px; font-size:11.5px; color:var(--warn-tx); line-height:1.6; margin-bottom:14px; }
+.nota-conv { background:#f5f3ef; border-left:3px solid var(--accent); border-radius:0 7px 7px 0; padding:9px 13px; font-size:11.5px; color:var(--ink2); line-height:1.6; margin-bottom:14px; }
+.toast { position:fixed; bottom:80px; left:50%; transform:translateX(-50%); background:#1a6a3a; color:#fff; padding:10px 22px; border-radius:8px; font-size:13px; font-weight:600; z-index:999; opacity:0; transition:opacity .3s; pointer-events:none; }
+.toast.show { opacity:1; }
+
+@media (max-width:700px) {
+  header, .meta-bar { padding-left:16px; padding-right:16px; }
+  .main { padding:14px 12px 140px; }
+  .tipos-grid { grid-template-columns:1fr 1fr; }
+  .pf-row, .pf-row-ext { grid-template-columns:1fr 1fr; }
+  .btn-add { grid-column:1/-1; }
+  .instrucoes { grid-template-columns:1fr; }
+  .resultado-sticky { padding:10px 16px; gap:10px; }
+  .req-grid { grid-template-columns:1fr; }
+  .grau-row { grid-template-columns:100px 1fr; }
+  .gr-nums { display:none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd-top">
+    <div>
+      <h1>Simulador PcD<br><em>Aposentadoria — LC 142/2013</em></h1>
+      <div class="hd-sub">Tempo de contribuição · Conversão especial · Tabela art. 70-F Decreto 3.048/99</div>
+    </div>
+    <div class="hd-btns">
+      <button class="btn-hd" onclick="voltarClientes()">← Clientes</button>
+      <button class="btn-hd" id="btn-salvar" onclick="salvarCalculo()">💾 Salvar</button>
+      <button class="btn-hd destaque" onclick="exportarPDF()">⬇ Exportar PDF</button>
+    </div>
+  </div>
+</header>
+
+<div class="meta-bar">
+  <div class="meta-field"><span class="meta-lbl">Nome do cliente</span><input class="meta-in" id="m-nome" type="text" placeholder="Nome completo" style="min-width:200px"></div>
+  <div class="meta-field"><span class="meta-lbl">Sexo</span>
+    <select class="meta-in" id="m-sexo" onchange="recalcular()">
+      <option value="F">Feminino</option>
+      <option value="M">Masculino</option>
+    </select>
+  </div>
+  <div class="meta-field"><span class="meta-lbl">Data de nascimento</span><input class="meta-in" id="m-nasc" type="date" onchange="recalcular()"></div>
+  <div class="meta-field"><span class="meta-lbl">Data do cálculo</span><input class="meta-in" id="m-data" type="date"></div>
+  <div class="meta-field"><span class="meta-lbl">Advogada</span><input class="meta-in" id="m-adv" type="text" placeholder="Nome" style="min-width:140px"></div>
+</div>
+
+<div class="main">
+
+  <div class="instrucoes no-print">
+    <div class="inst-item"><div class="inst-num">1</div><div class="inst-txt"><strong>Selecione o tipo</strong> de período (comum, especial ou PcD reconhecido)</div></div>
+    <div class="inst-item"><div class="inst-num">2</div><div class="inst-txt"><strong>Para especial</strong>, indique se o período foi concomitante com PcD — aplica tabela 70-F direta</div></div>
+    <div class="inst-item"><div class="inst-num">3</div><div class="inst-txt"><strong>Veja o resultado</strong> convertido para cada grau (grave, médio, leve) pela LC 142/2013</div></div>
+  </div>
+
+  <!-- SELEÇÃO TIPO -->
+  <div class="tipos-grid no-print">
+    <div class="tipo-card comum active" id="tc-comum" onclick="selecionarTipo('comum')">
+      <div class="tc-icon">📋</div>
+      <div class="tc-label">Tempo Comum</div>
+      <div class="tc-sub">CLT, servidor, autônomo sem insalubridade</div>
+    </div>
+    <div class="tipo-card especial" id="tc-esp15" onclick="selecionarTipo('esp15')">
+      <div class="tc-icon">☢️</div>
+      <div class="tc-label">Especial 15 anos</div>
+      <div class="tc-sub">Radiação, agentes biológicos</div>
+    </div>
+    <div class="tipo-card especial" id="tc-esp20" onclick="selecionarTipo('esp20')">
+      <div class="tc-icon">⚡</div>
+      <div class="tc-label">Especial 20 anos</div>
+      <div class="tc-sub">Eletricidade, periculosidade</div>
+    </div>
+    <div class="tipo-card especial" id="tc-esp25" onclick="selecionarTipo('esp25')">
+      <div class="tc-icon">⚗️</div>
+      <div class="tc-label">Especial 25 anos</div>
+      <div class="tc-sub">Ruído, químicos, calor, poeiras</div>
+    </div>
+    <div class="tipo-card pcd" id="tc-pcd" onclick="selecionarTipo('pcd')">
+      <div class="tc-icon">♿</div>
+      <div class="tc-label">Tempo como PcD</div>
+      <div class="tc-sub">Já reconhecido / a reconhecer</div>
+    </div>
+  </div>
+
+  <!-- FORMULÁRIO -->
+  <div class="periodo-form no-print">
+    <div class="pf-title" id="pf-title">Adicionar período — Tempo Comum</div>
+    <div class="pf-row">
+      <div class="pf-field">
+        <span class="pf-lbl">Data de início</span>
+        <input class="pf-in" type="date" id="pf-inicio">
+      </div>
+      <div class="pf-field">
+        <span class="pf-lbl">Data de fim</span>
+        <input class="pf-in" type="date" id="pf-fim">
+      </div>
+      <button class="btn-add" onclick="adicionarPeriodo()">+ Adicionar</button>
+    </div>
+
+    <!-- Grau PcD (só aparece para tipo pcd) -->
+    <div id="pf-grau-wrap" style="display:none; margin-top:10px;">
+      <span class="pf-lbl">Grau da deficiência</span>
+      <div class="grau-btns" style="margin-top:4px;">
+        <button class="grau-btn grave sel" id="gb-grave" onclick="selGrau('grave')">Grave</button>
+        <button class="grau-btn medio" id="gb-medio" onclick="selGrau('medio')">Médio</button>
+        <button class="grau-btn leve"  id="gb-leve"  onclick="selGrau('leve')">Leve</button>
+      </div>
+    </div>
+
+    <!-- Concomitante (só aparece para especial) -->
+    <div class="concom-wrap" id="concom-wrap">
+      <label>
+        <input type="checkbox" id="chk-concom" onchange="toggleConcom()">
+        Este período especial foi exercido simultaneamente como PcD?
+      </label>
+      <div class="concom-sub">Se sim, aplica-se a tabela direta do art. 70-F do Decreto 3.048/99 (mais vantajosa que a conversão encadeada).</div>
+      <div class="concom-grau-wrap" id="concom-grau-wrap">
+        <span class="pf-lbl">Grau da deficiência neste período</span>
+        <div class="grau-btns" style="margin-top:4px;">
+          <button class="grau-btn grave sel" id="cgb-grave" onclick="selConcomGrau('grave')">Grave</button>
+          <button class="grau-btn medio" id="cgb-medio" onclick="selConcomGrau('medio')">Médio</button>
+          <button class="grau-btn leve"  id="cgb-leve"  onclick="selConcomGrau('leve')">Leve</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pf-preview" style="margin-top:8px;font-size:12px;color:var(--ink3)"></div>
+  </div>
+
+  <!-- LISTA PERÍODOS -->
+  <div class="section-title-row">
+    <div class="section-title">Períodos informados</div>
+    <span id="total-bruto-label" style="font-size:12px;color:var(--ink3)"></span>
+  </div>
+  <div class="periodos-lista" id="periodos-lista">
+    <div class="empty-msg">Nenhum período adicionado. Selecione o tipo acima e informe as datas.</div>
+  </div>
+
+  <!-- REQUISITOS REFERÊNCIA -->
+  <div class="req-panel">
+    <div class="rp-title">Requisitos — Aposentadoria PcD por Tempo de Contribuição (LC 142/2013)</div>
+    <div class="req-grid">
+      <div>
+        <div class="req-col-title">Feminino</div>
+        <div class="req-item grave"><span class="req-item-lbl grave">Grau Grave</span><span class="req-item-val">20 anos — sem idade mínima</span></div>
+        <div class="req-item medio"><span class="req-item-lbl medio">Grau Médio</span><span class="req-item-val">24 anos — sem idade mínima</span></div>
+        <div class="req-item leve"><span class="req-item-lbl leve">Grau Leve</span><span class="req-item-val">28 anos — sem idade mínima</span></div>
+      </div>
+      <div>
+        <div class="req-col-title">Masculino</div>
+        <div class="req-item grave"><span class="req-item-lbl grave">Grau Grave</span><span class="req-item-val">25 anos — sem idade mínima</span></div>
+        <div class="req-item medio"><span class="req-item-lbl medio">Grau Médio</span><span class="req-item-val">29 anos — sem idade mínima</span></div>
+        <div class="req-item leve"><span class="req-item-lbl leve">Grau Leve</span><span class="req-item-val">33 anos — sem idade mínima</span></div>
+      </div>
+    </div>
+    <div style="margin-top:10px;font-size:11px;color:var(--ink3);line-height:1.6">
+      <strong>Fatores de conversão:</strong>
+      Especial concomitante com PcD → tabela art. 70-F (direta) ·
+      Especial não concomitante → conversão encadeada (especial→comum→PcD) ·
+      Tempo comum → tabela LC 142/2013 ·
+      Tempo como PcD → fator 1,00 para o mesmo grau
+    </div>
+  </div>
+
+  <!-- RESULTADO -->
+  <div id="resultado-panel" style="display:none">
+    <div class="resultado-panel">
+      <div class="rp-title">Tempo convertido por grau de deficiência</div>
+      <div id="graus-detalhe"></div>
+    </div>
+    <div class="detalhe-panel">
+      <div class="rp-title">Detalhamento da conversão por período</div>
+      <table class="detalhe-table">
+        <thead>
+          <tr>
+            <th>Tipo</th><th>Período</th><th>Tempo bruto</th>
+            <th style="text-align:right">→ Grave</th>
+            <th style="text-align:right">→ Médio</th>
+            <th style="text-align:right">→ Leve</th>
+          </tr>
+        </thead>
+        <tbody id="detalhe-tbody"></tbody>
+      </table>
+    </div>
+    <div class="warn-box">
+      ⚠ <strong>Simulação para fins de planejamento jurídico.</strong>
+      A conversão de tempo especial e de tempo comum em tempo PcD está sujeita à comprovação documental e à perícia biopsicossocial do INSS (Portaria Interministerial nº 1/2014).
+      Os fatores utilizados seguem o art. 70-F do Decreto 3.048/99 e a LC 142/2013.
+      A LC 142/2013 veda a cumulação das reduções de tempo especial e PcD sobre o mesmo período — aplica-se sempre o fator mais vantajoso.
+    </div>
+  </div>
+
+</div>
+
+<!-- STICKY -->
+<div class="resultado-sticky no-print">
+  <div class="res-block">
+    <div class="res-lbl">Tempo bruto total</div>
+    <div class="res-val" id="s-bruto">—</div>
+  </div>
+  <div class="res-sep"></div>
+  <div class="res-block">
+    <div class="res-lbl">Convertido por grau</div>
+    <div class="graus-row" id="s-graus">
+      <span class="grau-badge nd">Grave —</span>
+      <span class="grau-badge nd">Médio —</span>
+      <span class="grau-badge nd">Leve —</span>
+    </div>
+  </div>
+  <div class="res-sep"></div>
+  <div class="res-block">
+    <div class="res-lbl">Períodos</div>
+    <div class="res-val" id="s-count">0</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPA_URL = 'https://jygrhenqoupzszbhvpfj.supabase.co';
+const SUPA_KEY = 'sb_publishable_KzaCuupI3X-bYjcH-_L4OQ_jS2Iqwsj';
+const { createClient } = supabase;
+const sb = createClient(SUPA_URL, SUPA_KEY);
+
+// ── CONSTANTES ──────────────────────────────────────────────
+
+// Fatores conversão encadeada (especial → comum)
+const FATOR_ESP_COMUM = {
+  F: { esp15: 2.00, esp20: 1.50, esp25: 1.20 },
+  M: { esp15: 2.33, esp20: 1.75, esp25: 1.40 }
+};
+
+// Fatores conversão comum → PcD (tabela LC 142/2013)
+const CONV_COMUM = {
+  F: { grave: 0.667, medio: 0.800, leve: 0.933 },
+  M: { grave: 0.714, medio: 0.828, leve: 0.943 }
+};
+
+// Fatores PcD entre graus
+const CONV_PCD = {
+  F: {
+    grave: { grave: 1.00, medio: 1.20, leve: 1.40 },
+    medio: { grave: 0.833, medio: 1.00, leve: 1.167 },
+    leve:  { grave: 0.714, medio: 0.857, leve: 1.00 }
+  },
+  M: {
+    grave: { grave: 1.00, medio: 1.16, leve: 1.32 },
+    medio: { grave: 0.862, medio: 1.00, leve: 1.138 },
+    leve:  { grave: 0.758, medio: 0.879, leve: 1.00 }
+  }
+};
+
+// Tabela art. 70-F — especial CONCOMITANTE com PcD → direto para grau alvo
+// Mulher: linhas = grau origem PcD, colunas = grau alvo (grave=20a, medio=24a, leve=28a)
+const CONV_70F = {
+  F: {
+    esp15: { grave: 1.333, medio: 1.600, leve: 1.867 },
+    esp20: { grave: 1.000, medio: 1.200, leve: 1.400 },
+    esp25: { grave: 0.833, medio: 1.000, leve: 1.167 }
+  },
+  M: {
+    esp15: { grave: 1.667, medio: 1.933, leve: 2.200 },
+    esp20: { grave: 1.250, medio: 1.450, leve: 1.650 },
+    esp25: { grave: 1.000, medio: 1.160, leve: 1.320 }
+  }
+};
+
+const REQ_TC = {
+  F: { grave: 20, medio: 24, leve: 28 },
+  M: { grave: 25, medio: 29, leve: 33 }
+};
+
+const LABELS_TIPO = {
+  comum:    'Tempo Comum',
+  esp15:    'Especial 15 anos',
+  esp20:    'Especial 20 anos',
+  esp25:    'Especial 25 anos',
+  pcd_grave:'PcD — Grau Grave',
+  pcd_medio:'PcD — Grau Médio',
+  pcd_leve: 'PcD — Grau Leve',
+  esp15_concom_grave: 'Especial 15a + PcD Grave (concomitante)',
+  esp15_concom_medio: 'Especial 15a + PcD Médio (concomitante)',
+  esp15_concom_leve:  'Especial 15a + PcD Leve (concomitante)',
+  esp20_concom_grave: 'Especial 20a + PcD Grave (concomitante)',
+  esp20_concom_medio: 'Especial 20a + PcD Médio (concomitante)',
+  esp20_concom_leve:  'Especial 20a + PcD Leve (concomitante)',
+  esp25_concom_grave: 'Especial 25a + PcD Grave (concomitante)',
+  esp25_concom_medio: 'Especial 25a + PcD Médio (concomitante)',
+  esp25_concom_leve:  'Especial 25a + PcD Leve (concomitante)',
+};
+
+// ── ESTADO ──────────────────────────────────────────────────
+let tipoAtual = 'comum';
+let grauPcdAtual = 'grave';
+let concomGrauAtual = 'grave';
+let periodos = [];
+let idCounter = 0;
+let clienteId = null;
+let calculoId = null;
+
+// ── SUPABASE INIT ────────────────────────────────────────────
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { window.location.href = 'index.html'; return; }
+
+  document.getElementById('m-data').value = new Date().toISOString().split('T')[0];
+  document.getElementById('m-adv').value = 'Dra. Michele Mueller';
+
+  const params = new URLSearchParams(window.location.search);
+  clienteId = params.get('cliente');
+  calculoId = params.get('calculo');
+
+  if (clienteId) await carregarCliente();
+  if (calculoId) await carregarCalculo();
+}
+
+async function carregarCliente() {
+  const { data } = await sb.from('clientes_pcd').select('*').eq('id', clienteId).single();
+  if (!data) return;
+  document.getElementById('m-nome').value = data.nome || '';
+  document.getElementById('m-sexo').value = data.sexo || 'F';
+  if (data.data_nascimento) document.getElementById('m-nasc').value = data.data_nascimento;
+  recalcular();
+}
+
+async function carregarCalculo() {
+  const { data } = await sb.from('calculos_pcd').select('*').eq('id', calculoId).single();
+  if (!data) return;
+  periodos = data.periodos || [];
+  idCounter = periodos.length;
+  renderLista();
+  recalcular();
+}
+
+async function salvarCalculo() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { mostrarToast('Sessão expirada. Faça login novamente.', true); return; }
+
+  const payload = {
+    cliente_id: clienteId,
+    nome_cliente: document.getElementById('m-nome').value || '',
+    sexo: document.getElementById('m-sexo').value,
+    data_nascimento: document.getElementById('m-nasc').value || null,
+    periodos: periodos,
+    data_calculo: document.getElementById('m-data').value || null,
+    user_id: session.user.id
+  };
+
+  let error;
+  if (calculoId) {
+    ({ error } = await sb.from('calculos_pcd').update(payload).eq('id', calculoId));
+  } else {
+    const { data, error: e } = await sb.from('calculos_pcd').insert(payload).select().single();
+    error = e;
+    if (data) {
+      calculoId = data.id;
+      const url = new URL(window.location);
+      url.searchParams.set('calculo', calculoId);
+      window.history.replaceState({}, '', url);
+    }
+  }
+
+  if (error) { mostrarToast('Erro ao salvar.', true); }
+  else { mostrarToast('Cálculo salvo com sucesso!'); }
+}
+
+function voltarClientes() {
+  window.location.href = 'clientes.html';
+}
+
+// ── UTILITÁRIOS ──────────────────────────────────────────────
+function diffDias(ini, fim) {
+  const d1 = new Date(ini + 'T00:00:00');
+  const d2 = new Date(fim + 'T00:00:00');
+  return Math.max(0, Math.round((d2 - d1) / 86400000));
+}
+
+function diasParaAMD(total) {
+  const anos  = Math.floor(total / 365.25);
+  const resto = total - Math.floor(anos * 365.25);
+  const meses = Math.floor(resto / 30.44);
+  const dias  = Math.round(resto - Math.floor(meses * 30.44));
+  return { anos, meses, dias };
+}
+
+function fmtAMD(d, compact) {
+  const { anos, meses, dias } = typeof d === 'number' ? diasParaAMD(d) : d;
+  if (compact) {
+    const p = [];
+    if (anos)  p.push(anos  + 'a');
+    if (meses) p.push(meses + 'm');
+    if (dias)  p.push(dias  + 'd');
+    return p.length ? p.join(' ') : '0d';
+  }
+  const p = [];
+  if (anos)  p.push(anos  + (anos  === 1 ? ' ano'  : ' anos'));
+  if (meses) p.push(meses + (meses === 1 ? ' mês'  : ' meses'));
+  if (dias)  p.push(dias  + (dias  === 1 ? ' dia'  : ' dias'));
+  return p.length ? p.join(', ') : '0 dias';
+}
+
+function fmtData(str) {
+  if (!str) return '—';
+  const [a, m, d] = str.split('-');
+  return d + '/' + m + '/' + a;
+}
+
+function projetarData(diasFaltam) {
+  if (diasFaltam <= 0) return null;
+  const proj = new Date(new Date().getTime() + diasFaltam * 86400000);
+  return proj.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+}
+
+function mostrarToast(msg, erro) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = erro ? '#8b1a1a' : '#1a6a3a';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── CONVERSÃO ────────────────────────────────────────────────
+function calcularConversao(p, sexo) {
+  const d = p.dias;
+  let grave = 0, medio = 0, leve = 0;
+
+  if (p.tipo === 'comum') {
+    // comum → PcD direto pela tabela LC 142/2013
+    grave = Math.round(d * CONV_COMUM[sexo].grave);
+    medio = Math.round(d * CONV_COMUM[sexo].medio);
+    leve  = Math.round(d * CONV_COMUM[sexo].leve);
+
+  } else if (['esp15','esp20','esp25'].includes(p.tipo)) {
+    if (p.concomitante) {
+      // Tabela 70-F direta — especial concomitante com PcD
+      const f = CONV_70F[sexo][p.tipo];
+      grave = Math.round(d * f.grave);
+      medio = Math.round(d * f.medio);
+      leve  = Math.round(d * f.leve);
+    } else {
+      // Encadeado: especial → comum → PcD
+      const dc = d * FATOR_ESP_COMUM[sexo][p.tipo];
+      grave = Math.round(dc * CONV_COMUM[sexo].grave);
+      medio = Math.round(dc * CONV_COMUM[sexo].medio);
+      leve  = Math.round(dc * CONV_COMUM[sexo].leve);
+    }
+
+  } else if (p.tipo === 'pcd_grave') {
+    grave = Math.round(d * CONV_PCD[sexo].grave.grave);
+    medio = Math.round(d * CONV_PCD[sexo].grave.medio);
+    leve  = Math.round(d * CONV_PCD[sexo].grave.leve);
+  } else if (p.tipo === 'pcd_medio') {
+    grave = Math.round(d * CONV_PCD[sexo].medio.grave);
+    medio = Math.round(d * CONV_PCD[sexo].medio.medio);
+    leve  = Math.round(d * CONV_PCD[sexo].medio.leve);
+  } else if (p.tipo === 'pcd_leve') {
+    grave = Math.round(d * CONV_PCD[sexo].leve.grave);
+    medio = Math.round(d * CONV_PCD[sexo].leve.medio);
+    leve  = Math.round(d * CONV_PCD[sexo].leve.leve);
+  }
+
+  return { grave, medio, leve };
+}
+
+function calcularTotais() {
+  const sexo = document.getElementById('m-sexo').value;
+  let brutoDias = 0, totalGrave = 0, totalMedio = 0, totalLeve = 0, diasComoPcd = 0;
+
+  const detalhes = periodos.map(p => {
+    brutoDias += p.dias;
+    if (p.tipo.startsWith('pcd_')) diasComoPcd += p.dias;
+    const c = calcularConversao(p, sexo);
+    totalGrave += c.grave;
+    totalMedio += c.medio;
+    totalLeve  += c.leve;
+    return { ...p, conv: c };
+  });
+
+  const REQ = REQ_TC[sexo];
+  const reqGraveDias = Math.round(REQ.grave * 365.25);
+  const reqMedioDias = Math.round(REQ.medio * 365.25);
+  const reqLeveDias  = Math.round(REQ.leve  * 365.25);
+  const reqIdadePcdTC = Math.round(15 * 365.25);
+  const reqIdade = sexo === 'F' ? 55 : 60;
+  const faltaTC  = Math.max(0, reqIdadePcdTC - diasComoPcd);
+
+  const nascStr = document.getElementById('m-nasc').value;
+  let idadeAtual = null, faltaIdadeAnos = null, dataIdadePcd = null;
+  if (nascStr) {
+    const nasc = new Date(nascStr + 'T00:00:00');
+    idadeAtual = (new Date() - nasc) / (365.25 * 86400000);
+    faltaIdadeAnos = Math.max(0, reqIdade - idadeAtual);
+    if (faltaIdadeAnos > 0) {
+      const dp = new Date(nasc);
+      dp.setFullYear(dp.getFullYear() + reqIdade);
+      dataIdadePcd = dp.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    }
+  }
+
+  return {
+    sexo, brutoDias, detalhes, diasComoPcd,
+    grave: { total: totalGrave, req: reqGraveDias, falta: Math.max(0, reqGraveDias - totalGrave) },
+    medio: { total: totalMedio, req: reqMedioDias, falta: Math.max(0, reqMedioDias - totalMedio) },
+    leve:  { total: totalLeve,  req: reqLeveDias,  falta: Math.max(0, reqLeveDias  - totalLeve)  },
+    idadePcd: { diasComoPcd, reqTC: reqIdadePcdTC, faltaTC, reqIdade, idadeAtual, faltaIdadeAnos, dataIdadePcd }
+  };
+}
+
+// ── UI SELEÇÃO ────────────────────────────────────────────────
+function selecionarTipo(tipo) {
+  tipoAtual = tipo;
+  document.querySelectorAll('.tipo-card').forEach(c => c.classList.remove('active'));
+  const mapId = { comum:'tc-comum', esp15:'tc-esp15', esp20:'tc-esp20', esp25:'tc-esp25', pcd:'tc-pcd' };
+  document.getElementById(mapId[tipo]).classList.add('active');
+
+  const isPcd = tipo === 'pcd';
+  const isEsp = ['esp15','esp20','esp25'].includes(tipo);
+
+  document.getElementById('pf-grau-wrap').style.display = isPcd ? 'block' : 'none';
+  document.getElementById('concom-wrap').style.display  = isEsp ? 'block' : 'none';
+  if (!isEsp) document.getElementById('chk-concom').checked = false;
+
+  const labels = { comum:'Tempo Comum', esp15:'Especial 15 anos', esp20:'Especial 20 anos', esp25:'Especial 25 anos', pcd:'Tempo como PcD' };
+  document.getElementById('pf-title').textContent = 'Adicionar período — ' + labels[tipo];
+  atualizarPreview();
+}
+
+function selGrau(grau) {
+  grauPcdAtual = grau;
+  ['grave','medio','leve'].forEach(g => {
+    document.getElementById('gb-' + g).classList.toggle('sel', g === grau);
+  });
+}
+
+function selConcomGrau(grau) {
+  concomGrauAtual = grau;
+  ['grave','medio','leve'].forEach(g => {
+    document.getElementById('cgb-' + g).classList.toggle('sel', g === grau);
+  });
+}
+
+function toggleConcom() {
+  const checked = document.getElementById('chk-concom').checked;
+  document.getElementById('concom-grau-wrap').style.display = checked ? 'block' : 'none';
+}
+
+document.getElementById('pf-inicio').addEventListener('change', atualizarPreview);
+document.getElementById('pf-fim').addEventListener('change', atualizarPreview);
+
+function atualizarPreview() {
+  const ini = document.getElementById('pf-inicio').value;
+  const fim = document.getElementById('pf-fim').value;
+  const el  = document.getElementById('pf-preview');
+  if (!ini || !fim) { el.textContent = ''; return; }
+  if (new Date(fim) <= new Date(ini)) {
+    el.innerHTML = '<span style="color:var(--grave)">⚠ Data de fim deve ser posterior à data de início</span>';
+    return;
+  }
+  const dias = diffDias(ini, fim);
+  el.innerHTML = '<span style="color:var(--accent2);font-weight:600">→ ' + fmtAMD(dias) + '</span> <span style="color:var(--ink3)">(' + dias + ' dias)</span>';
+}
+
+// ── ADIÇÃO DE PERÍODO ─────────────────────────────────────────
+function adicionarPeriodo() {
+  const ini = document.getElementById('pf-inicio').value;
+  const fim = document.getElementById('pf-fim').value;
+  if (!ini || !fim) { alert('Informe as datas de início e fim.'); return; }
+  if (new Date(fim) <= new Date(ini)) { alert('Data de fim deve ser posterior à data de início.'); return; }
+
+  const dias = diffDias(ini, fim);
+  if (dias <= 0) { alert('Período inválido.'); return; }
+
+  // Sobreposição
+  const d1 = new Date(ini + 'T00:00:00');
+  const d2 = new Date(fim + 'T00:00:00');
+  const sobrepostos = periodos.filter(p => {
+    const pIni = new Date(p.inicio + 'T00:00:00');
+    const pFim = new Date(p.fim    + 'T00:00:00');
+    return d1 < pFim && d2 > pIni;
+  });
+  if (sobrepostos.length > 0) {
+    const nomes = sobrepostos.map(p => '"' + (LABELS_TIPO[p.tipo] || p.tipo) + '" (' + fmtData(p.inicio) + '→' + fmtData(p.fim) + ')').join('\n');
+    if (!confirm('⚠️ Sobreposição detectada!\n\n' + nomes + '\n\nDeseja adicionar mesmo assim?')) return;
+  }
+
+  const isEsp = ['esp15','esp20','esp25'].includes(tipoAtual);
+  const concomitante = isEsp && document.getElementById('chk-concom').checked;
+  const tipoFinal = tipoAtual === 'pcd' ? ('pcd_' + grauPcdAtual) : tipoAtual;
+
+  periodos.push({
+    id: ++idCounter,
+    tipo: tipoFinal,
+    inicio: ini,
+    fim,
+    dias,
+    concomitante: concomitante || false,
+    concomGrau: concomitante ? concomGrauAtual : null
+  });
+
+  document.getElementById('pf-inicio').value = '';
+  document.getElementById('pf-fim').value = '';
+  document.getElementById('pf-preview').textContent = '';
+
+  renderLista();
+  recalcular();
+}
+
+// ── RENDERIZAÇÃO LISTA ────────────────────────────────────────
+function renderLista() {
+  const el = document.getElementById('periodos-lista');
+  if (periodos.length === 0) {
+    el.innerHTML = '<div class="empty-msg">Nenhum período adicionado.</div>';
+    document.getElementById('total-bruto-label').textContent = '';
+    return;
+  }
+  const totalBruto = periodos.reduce((s, p) => s + p.dias, 0);
+  document.getElementById('total-bruto-label').textContent = 'Total bruto: ' + fmtAMD(totalBruto);
+
+  el.innerHTML = periodos.map(p => {
+    const stripeClass = p.tipo;
+    const label = LABELS_TIPO[p.tipo] || p.tipo;
+    const tipoClass = p.tipo.startsWith('esp') ? (p.tipo.split('_')[0]) : p.tipo;
+    const concomTag = p.concomitante ? '<div class="pi-concom">⚡ Concomitante com PcD ' + (p.concomGrau || '') + ' — tabela 70-F aplicada</div>' : '';
+    return '<div class="periodo-item" id="pi-' + p.id + '">' +
+      '<div class="pi-stripe ' + stripeClass + '"></div>' +
+      '<div class="pi-info">' +
+        '<div class="pi-tipo ' + tipoClass + '">' + label + '</div>' +
+        '<div class="pi-datas">' + fmtData(p.inicio) + ' → ' + fmtData(p.fim) + '</div>' +
+        concomTag +
+      '</div>' +
+      '<div>' +
+        '<div class="pi-tempo">' + fmtAMD(p.dias, true) + '</div>' +
+        '<div class="pi-tempo-sub">' + p.dias + ' dias</div>' +
+      '</div>' +
+      '<button class="btn-del" onclick="removerPeriodo(' + p.id + ')" title="Remover">×</button>' +
+    '</div>';
+  }).join('');
+}
+
+function removerPeriodo(id) {
+  periodos = periodos.filter(p => p.id !== id);
+  renderLista();
+  recalcular();
+}
+
+// ── RECALCULAR ────────────────────────────────────────────────
+function recalcular() {
+  if (periodos.length === 0) {
+    document.getElementById('s-bruto').textContent = '—';
+    document.getElementById('s-graus').innerHTML =
+      '<span class="grau-badge nd">Grave —</span>' +
+      '<span class="grau-badge nd">Médio —</span>' +
+      '<span class="grau-badge nd">Leve —</span>';
+    document.getElementById('s-count').textContent = '0';
+    document.getElementById('resultado-panel').style.display = 'none';
+    return;
+  }
+
+  const R = calcularTotais();
+
+  document.getElementById('s-bruto').textContent = fmtAMD(R.brutoDias, true);
+  document.getElementById('s-count').textContent = periodos.length;
+  document.getElementById('s-graus').innerHTML = ['grave','medio','leve'].map(k => {
+    const g = R[k];
+    const ok = g.falta === 0;
+    return '<span class="grau-badge ' + k + '">' + k.charAt(0).toUpperCase() + k.slice(1) + ' ' + fmtAMD(g.total, true) + (ok ? ' ✓' : '') + '</span>';
+  }).join('');
+
+  document.getElementById('resultado-panel').style.display = 'block';
+  renderGraus(R);
+  renderDetalhe(R);
+}
+
+function renderGraus(R) {
+  const sexo = R.sexo;
+  const REQ_LABELS = { F:{ grave:'20 anos', medio:'24 anos', leve:'28 anos' }, M:{ grave:'25 anos', medio:'29 anos', leve:'33 anos' } };
+  const el = document.getElementById('graus-detalhe');
+
+  // Bloco A — TC
+  const grausHTML = ['grave','medio','leve'].map(g => {
+    const d = R[g];
+    const pct = Math.min(100, (d.total / d.req) * 100);
+    const ok  = d.falta === 0;
+    return '<div class="grau-row">' +
+      '<div class="gr-label"><div class="gr-nome ' + g + '">' + g.charAt(0).toUpperCase() + g.slice(1) + '</div><div class="gr-req">Req: ' + REQ_LABELS[sexo][g] + '</div></div>' +
+      '<div><div class="gr-bar-track"><div class="gr-bar-fill ' + g + '" style="width:' + pct.toFixed(1) + '%"></div></div>' +
+        '<div class="gr-bar-lbl-row"><span class="gr-bar-lbl">0</span><span class="gr-bar-lbl">' + pct.toFixed(0) + '%</span><span class="gr-bar-lbl">100%</span></div>' +
+      '</div>' +
+      '<div class="gr-nums">' +
+        '<div class="gr-tempo-conv">' + fmtAMD(d.total) + '</div>' +
+        '<div style="font-size:10px;color:var(--ink3);margin-top:1px">tempo convertido equivalente</div>' +
+        '<div class="gr-falta ' + (ok ? 'ok' : 'falta') + '">' + (ok ? '✓ Requisito atingido' : 'Falta: ' + fmtAMD(d.falta)) + '</div>' +
+        (!ok && projetarData(d.falta) ? '<div class="gr-proj">Projeção: ' + projetarData(d.falta) + '</div>' : '') +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  // Bloco B — Idade PcD
+  const ip = R.idadePcd;
+  const tcOk    = ip.faltaTC === 0;
+  const idadeOk = ip.idadeAtual !== null && ip.faltaIdadeAnos <= 0;
+  const idadePcdOk = tcOk && idadeOk;
+
+  const idadeHTML =
+    '<div style="margin-top:24px;padding-top:18px;border-top:2px solid var(--rule)">' +
+    '<div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--ink3);margin-bottom:4px">Modalidade B — Por Idade</div>' +
+    '<div style="font-size:12px;color:var(--ink2);margin-bottom:12px">Exige <strong>' + ip.reqIdade + ' anos de idade</strong> + mínimo de <strong>15 anos de TC integralmente como PcD</strong>, independente do grau. Não aceita conversão de tempo comum.</div>' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
+      // TC como PcD
+      '<div style="background:' + (tcOk ? '#edf8f0' : 'var(--bg)') + ';border:1px solid ' + (tcOk ? '#a0d8b0' : 'var(--rule)') + ';border-radius:8px;padding:12px 14px">' +
+        '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink3);margin-bottom:6px">TC como PcD (mín. 15 anos)</div>' +
+        '<div style="font-family:Playfair Display,serif;font-size:20px;font-weight:600;color:' + (tcOk ? '#1a6a3a' : 'var(--accent)') + '">' + fmtAMD(ip.diasComoPcd, true) + '</div>' +
+        '<div style="font-size:11px;margin-top:4px;color:' + (tcOk ? '#1a6a3a' : 'var(--ink3)') + '">' + (tcOk ? '✓ TC atingido' : 'Falta: ' + fmtAMD(ip.faltaTC, true)) + '</div>' +
+      '</div>' +
+      // Idade
+      '<div style="background:' + (idadeOk ? '#edf8f0' : 'var(--bg)') + ';border:1px solid ' + (idadeOk ? '#a0d8b0' : 'var(--rule)') + ';border-radius:8px;padding:12px 14px">' +
+        '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--ink3);margin-bottom:6px">Idade mínima (' + ip.reqIdade + ' anos)</div>' +
+        '<div style="font-family:Playfair Display,serif;font-size:20px;font-weight:600;color:' + (idadeOk ? '#1a6a3a' : 'var(--accent)') + '">' + (ip.idadeAtual !== null ? Math.floor(ip.idadeAtual) + ' anos' : '—') + '</div>' +
+        '<div style="font-size:11px;margin-top:4px;color:' + (idadeOk ? '#1a6a3a' : 'var(--ink3)') + '">' + (ip.idadeAtual === null ? '(informe nascimento)' : idadeOk ? '✓ Idade atingida' : (ip.dataIdadePcd ? 'Proj.: ' + ip.dataIdadePcd : '—')) + '</div>' +
+      '</div>' +
+    '</div>' +
+    // Resumo
+    '<div style="margin-top:10px;padding:10px 14px;background:' + (idadePcdOk ? '#edf8f0' : 'var(--bg)') + ';border:1px solid ' + (idadePcdOk ? '#a0d8b0' : 'var(--rule)') + ';border-radius:8px;font-size:12px;color:' + (idadePcdOk ? '#1a6a3a' : 'var(--ink3)') + ';font-weight:600">' +
+      (idadePcdOk ? '✓ Aposentadoria por Idade PcD: todos os requisitos atingidos' :
+        (!tcOk && !idadeOk ? 'Faltam TC e idade mínima' : !tcOk ? 'TC como PcD insuficiente (falta ' + fmtAMD(ip.faltaTC, true) + ')' : 'Idade insuficiente' + (ip.dataIdadePcd ? ' — projeção: ' + ip.dataIdadePcd : ''))) +
+    '</div>' +
+    '</div>';
+
+  // Resumo executivo
+  const atingiuGrave = R.grave.falta === 0;
+  const atingiuMedio = R.medio.falta === 0;
+  const atingiuLeve  = R.leve.falta  === 0;
+  const algum = atingiuGrave || atingiuMedio || atingiuLeve || idadePcdOk;
+
+  const resumo =
+    '<div style="margin-top:20px;padding:14px 16px;background:' + (algum ? '#edf8f0' : '#f5f3ef') + ';border:1px solid ' + (algum ? '#a0d8b0' : 'var(--rule)') + ';border-radius:9px">' +
+    '<div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:' + (algum ? '#1a6a3a' : 'var(--ink3)') + ';margin-bottom:6px">' + (algum ? '✓ MODALIDADES DISPONÍVEIS' : 'CAMINHO MAIS PRÓXIMO') + '</div>' +
+    '<div style="font-size:13px;font-weight:600;color:' + (algum ? '#1a6a3a' : 'var(--ink2)') + '">' +
+    (algum
+      ? [atingiuGrave && 'TC Grau Grave', atingiuMedio && 'TC Grau Médio', atingiuLeve && 'TC Grau Leve', idadePcdOk && 'Aposentadoria por Idade PcD'].filter(Boolean).join('  ·  ')
+      : (() => { const mf = Math.min(R.grave.falta, R.medio.falta, R.leve.falta); const gmp = R.grave.falta === mf ? 'Grave' : R.medio.falta === mf ? 'Médio' : 'Leve'; const proj = projetarData(mf); return 'Grau ' + gmp + ' — falta ' + fmtAMD(mf, true) + (proj ? ' · projeção: ' + proj : ''); })()
+    ) +
+    '</div></div>';
+
+  el.innerHTML =
+    '<div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--ink3);margin-bottom:4px">Modalidade A — Por Tempo de Contribuição</div>' +
+    '<div style="font-size:12px;color:var(--ink2);margin-bottom:14px">Não exige idade mínima. O requisito de tempo varia conforme o grau de deficiência reconhecido.</div>' +
+    grausHTML + idadeHTML + resumo;
+}
+
+function renderDetalhe(R) {
+  const tbody = document.getElementById('detalhe-tbody');
+  let html = R.detalhes.map(p => {
+    const label = LABELS_TIPO[p.tipo] || p.tipo;
+    const concomTag = p.concomitante ? ' <span style="font-size:9px;color:var(--esp)">[70-F]</span>' : '';
+    return '<tr>' +
+      '<td class="td-tipo">' + label + concomTag + '</td>' +
+      '<td style="font-size:12px;color:var(--ink2)">' + fmtData(p.inicio) + ' → ' + fmtData(p.fim) + '</td>' +
+      '<td class="td-num">' + fmtAMD(p.dias, true) + '</td>' +
+      '<td class="td-num" style="color:var(--grave)">' + fmtAMD(p.conv.grave, true) + '</td>' +
+      '<td class="td-num" style="color:var(--medio)">' + fmtAMD(p.conv.medio, true) + '</td>' +
+      '<td class="td-num" style="color:var(--leve)">'  + fmtAMD(p.conv.leve,  true) + '</td>' +
+    '</tr>';
+  }).join('');
+
+  html += '<tr class="total-row">' +
+    '<td colspan="3" style="text-align:right;font-size:11px;letter-spacing:.5px">TOTAL CONVERTIDO</td>' +
+    '<td class="td-num" style="color:var(--grave)">' + fmtAMD(R.grave.total, true) + '</td>' +
+    '<td class="td-num" style="color:var(--medio)">' + fmtAMD(R.medio.total, true) + '</td>' +
+    '<td class="td-num" style="color:var(--leve)">'  + fmtAMD(R.leve.total,  true) + '</td>' +
+  '</tr>';
+
+  tbody.innerHTML = html;
+}
+
+// ── EXPORTAR PDF ──────────────────────────────────────────────
+function exportarPDF() {
+  if (periodos.length === 0) { alert('Adicione períodos antes de exportar.'); return; }
+  const { jsPDF } = window.jspdf;
+  const R = calcularTotais();
+  const cliente  = document.getElementById('m-nome').value  || '(não informado)';
+  const sexoVal  = document.getElementById('m-sexo').value;
+  const sexoLbl  = sexoVal === 'F' ? 'Feminino' : 'Masculino';
+  const nasc     = document.getElementById('m-nasc').value;
+  const dataVal  = document.getElementById('m-data').value;
+  const adv      = document.getElementById('m-adv').value   || '';
+
+  const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+  const W=210, H=297, mL=14, mR=196;
+  const VERDE=[44,74,62], VERDE2=[61,107,90], BRANCO=[255,255,255];
+  const COR={ grave:[139,26,26], medio:[122,74,16], leve:[20,54,122], grave_bg:[253,240,240], medio_bg:[253,245,232], leve_bg:[237,242,253] };
+
+  function fd(s) { if(!s) return '—'; const [a,m,d]=s.split('-'); return d+'/'+m+'/'+a; }
+
+  // Header
+  doc.setFillColor(...VERDE); doc.rect(0,0,W,36,'F');
+  doc.setTextColor(...BRANCO); doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.text('Simulador de Tempo PcD — Aposentadoria LC 142/2013', mL, 12);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  doc.text('Art. 70-F Decreto 3.048/99 · Conversão de tempo especial e comum em tempo PcD', mL, 18);
+  doc.setFontSize(7.5); doc.setTextColor(200,220,210);
+  doc.text('CLIENTE', mL, 27); doc.text('SEXO', 88, 27); doc.text('NASCIMENTO', 110, 27); doc.text('DATA', 148, 27); doc.text('ADVOGADA', 168, 27);
+  doc.setTextColor(...BRANCO); doc.setFont('helvetica','bold'); doc.setFontSize(8.5);
+  doc.text(cliente.substring(0,30), mL, 33);
+  doc.text(sexoLbl, 88, 33); doc.text(fd(nasc), 110, 33); doc.text(fd(dataVal), 148, 33); doc.text(adv.substring(0,18), 168, 33);
+
+  let y = 42;
+  const REQ_LABELS = { F:{grave:'20a',medio:'24a',leve:'28a'}, M:{grave:'25a',medio:'29a',leve:'33a'} };
+  const boxW = (mR-mL-8)/3;
+
+  ['grave','medio','leve'].forEach((g,i) => {
+    const d=R[g], bx=mL+i*(boxW+4), ok=d.falta===0;
+    doc.setFillColor(...COR[g+'_bg']); doc.roundedRect(bx,y,boxW,28,2,2,'F');
+    doc.setDrawColor(...COR[g]); doc.setLineWidth(0.3); doc.roundedRect(bx,y,boxW,28,2,2,'S');
+    doc.setTextColor(...COR[g]); doc.setFont('helvetica','bold'); doc.setFontSize(7);
+    doc.text(g.toUpperCase()+' (req: '+REQ_LABELS[sexoVal][g]+')', bx+3, y+6);
+    doc.setFontSize(13); doc.text(fmtAMD(d.total,true), bx+3, y+15);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7);
+    if(ok){ doc.setTextColor(26,106,58); doc.text('✓ Requisito atingido', bx+3, y+21); }
+    else{ doc.setTextColor(100,100,100); doc.text('Falta: '+fmtAMD(d.falta,true), bx+3, y+21); const pj=projetarData(d.falta); if(pj){doc.setTextColor(...COR[g]);doc.text('Proj: '+pj, bx+3, y+25.5);} }
+  });
+  y+=34;
+
+  // Aposentadoria por Idade PcD
+  const ip=R.idadePcd, tcOk=ip.faltaTC===0, idOk=ip.idadeAtual!==null&&ip.faltaIdadeAnos<=0;
+  const hw=(mR-mL-4)/2;
+  doc.setFillColor(244,242,237); doc.roundedRect(mL,y,mR-mL,6,1,1,'F');
+  doc.setTextColor(100,96,90); doc.setFont('helvetica','bold'); doc.setFontSize(7);
+  doc.text('APOSENTADORIA POR IDADE PcD — TC como PcD ≥ 15 anos + '+ip.reqIdade+' anos de idade', mL+3, y+4.5);
+  y+=8;
+
+  [{ ok:tcOk, x:mL, lbl:'TC como PcD (mín. 15 anos)', val:fmtAMD(ip.diasComoPcd,true)||'0d', sub:tcOk?'✓ TC atingido':'Falta: '+fmtAMD(ip.faltaTC,true) },
+   { ok:idOk, x:mL+hw+4, lbl:'Idade mínima ('+ip.reqIdade+' anos)', val:ip.idadeAtual!==null?Math.floor(ip.idadeAtual)+' anos':'—', sub:ip.idadeAtual===null?'(informe nascimento)':idOk?'✓ Idade atingida':(ip.dataIdadePcd?'Proj: '+ip.dataIdadePcd:'—') }
+  ].forEach(b => {
+    doc.setFillColor(...(b.ok?[237,248,240]:[248,247,244])); doc.roundedRect(b.x,y,hw,16,2,2,'F');
+    doc.setDrawColor(...(b.ok?[160,216,176]:[220,216,210])); doc.setLineWidth(0.25); doc.roundedRect(b.x,y,hw,16,2,2,'S');
+    doc.setTextColor(100,96,90); doc.setFont('helvetica','bold'); doc.setFontSize(6.5); doc.text(b.lbl, b.x+3, y+5);
+    doc.setFontSize(12); doc.setTextColor(...(b.ok?[26,106,58]:[44,74,62])); doc.text(b.val, b.x+3, y+12);
+    doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(b.ok?26:100,b.ok?106:96,b.ok?58:90); doc.text(b.sub, b.x+3, y+15.5);
+  });
+  y+=22;
+
+  // Tabela períodos
+  const tRows = R.detalhes.map(p => [
+    (LABELS_TIPO[p.tipo]||p.tipo) + (p.concomitante?' [70-F]':''),
+    fd(p.inicio)+' → '+fd(p.fim),
+    fmtAMD(p.dias,true),
+    fmtAMD(p.conv.grave,true), fmtAMD(p.conv.medio,true), fmtAMD(p.conv.leve,true)
+  ]);
+  tRows.push([
+    {content:'TOTAL CONVERTIDO',colSpan:3,styles:{fontStyle:'bold',fillColor:VERDE,textColor:BRANCO,halign:'right'}},
+    {content:fmtAMD(R.grave.total,true),styles:{fontStyle:'bold',fillColor:VERDE,textColor:BRANCO,halign:'center'}},
+    {content:fmtAMD(R.medio.total,true),styles:{fontStyle:'bold',fillColor:VERDE,textColor:BRANCO,halign:'center'}},
+    {content:fmtAMD(R.leve.total,true), styles:{fontStyle:'bold',fillColor:VERDE,textColor:BRANCO,halign:'center'}},
+  ]);
+
+  doc.autoTable({
+    startY:y,
+    head:[[
+      {content:'Tipo',styles:{fillColor:VERDE2,textColor:BRANCO,fontStyle:'bold',fontSize:7.5}},
+      {content:'Período',styles:{fillColor:VERDE2,textColor:BRANCO,fontStyle:'bold',fontSize:7.5}},
+      {content:'Bruto',styles:{fillColor:VERDE2,textColor:BRANCO,fontStyle:'bold',fontSize:7.5,halign:'center'}},
+      {content:'→ Grave',styles:{fillColor:[139,26,26],textColor:BRANCO,fontStyle:'bold',fontSize:7.5,halign:'center'}},
+      {content:'→ Médio',styles:{fillColor:[122,74,16],textColor:BRANCO,fontStyle:'bold',fontSize:7.5,halign:'center'}},
+      {content:'→ Leve', styles:{fillColor:[20,54,122], textColor:BRANCO,fontStyle:'bold',fontSize:7.5,halign:'center'}},
+    ]],
+    body:tRows,
+    columnStyles:{0:{cellWidth:44,fontSize:7,fontStyle:'bold'},1:{cellWidth:42,fontSize:7},2:{cellWidth:22,halign:'center',fontSize:7},3:{cellWidth:24,halign:'center',fontSize:7},4:{cellWidth:24,halign:'center',fontSize:7},5:{cellWidth:24,halign:'center',fontSize:7}},
+    tableWidth:mR-mL, margin:{left:mL,right:14},
+    styles:{lineColor:[220,216,210],lineWidth:0.2,cellPadding:2.5,overflow:'linebreak'},
+    alternateRowStyles:{fillColor:[248,247,244]},
+  });
+  y=doc.lastAutoTable.finalY+6;
+
+  // Tabela requisitos
+  if(y+28>H-20){doc.addPage();y=14;}
+  doc.setFillColor(248,247,244); doc.roundedRect(mL,y,mR-mL,28,2,2,'F');
+  doc.setDrawColor(220,216,210); doc.setLineWidth(0.3); doc.roundedRect(mL,y,mR-mL,28,2,2,'S');
+  doc.setTextColor(100,96,90); doc.setFont('helvetica','bold'); doc.setFontSize(7);
+  doc.text('REQUISITOS — APOSENTADORIA PcD POR TEMPO DE CONTRIBUIÇÃO (LC 142/2013)', mL+4, y+5.5);
+  [['Grau','Feminino','Masculino'],['Grave','20 anos','25 anos'],['Médio','24 anos','29 anos'],['Leve','28 anos','33 anos']].forEach((row,ri) => {
+    const colors=[[VERDE2,BRANCO],[COR.grave_bg,COR.grave],[COR.medio_bg,COR.medio],[COR.leve_bg,COR.leve]];
+    row.forEach((cell,ci) => {
+      doc.setTextColor(...colors[ri][1]); doc.setFont('helvetica',ri===0?'bold':'normal'); doc.setFontSize(7);
+      doc.text(cell, mL+4+ci*55, y+9+ri*4.5);
+    });
+  });
+  const ftxt='Fatores: Especial concomitante com PcD → tabela art. 70-F (direta) · Especial não concomitante → encadeado · Comum → tabela LC 142/2013';
+  doc.setTextColor(120,116,110); doc.setFont('helvetica','normal'); doc.setFontSize(6.5);
+  doc.text(doc.splitTextToSize(ftxt,mR-mL-8), mL+4, y+26);
+  y+=34;
+
+  // Disclaimer
+  const wtxt='Simulação para fins de planejamento jurídico. A conversão de tempo especial e de tempo comum em tempo PcD está sujeita à comprovação documental e à perícia biopsicossocial do INSS (Portaria Interministerial nº 1/2014). Os fatores utilizados seguem o art. 70-F do Decreto 3.048/99 e a LC 142/2013. A LC 142/2013 veda a cumulação das reduções sobre o mesmo período.';
+  const wlines=doc.splitTextToSize(wtxt,mR-mL-10);
+  const wH=8+wlines.length*3.8+3;
+  if(y+wH>H-14){doc.addPage();y=14;}
+  doc.setFillColor(255,251,230); doc.roundedRect(mL,y,mR-mL,wH,2,2,'F');
+  doc.setDrawColor(200,180,0); doc.setLineWidth(0.4); doc.line(mL+1,y,mL+1,y+wH);
+  doc.setTextColor(90,74,0); doc.setFont('helvetica','bold'); doc.setFontSize(7.5);
+  doc.text('Aviso — Natureza jurídica deste documento', mL+5, y+6);
+  doc.setFont('helvetica','normal'); doc.setFontSize(6.8); doc.text(wlines, mL+5, y+11);
+
+  // Rodapé
+  const np=doc.internal.getNumberOfPages();
+  for(let i=1;i<=np;i++){
+    doc.setPage(i); doc.setDrawColor(200,196,190); doc.setLineWidth(0.3); doc.line(mL,H-10,mR,H-10);
+    doc.setTextColor(160,160,160); doc.setFont('helvetica','normal'); doc.setFontSize(6.5);
+    doc.text('Simulador PcD | LC 142/2013 · Art. 70-F Decreto 3.048/99 | Mueller & Linck Advocacia', mL, H-6);
+    doc.text('Página '+i+' de '+np, mR, H-6, {align:'right'});
+  }
+
+  const nomeArq = cliente !== '(não informado)'
+    ? 'PcD_'+cliente.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_\-]/g,'')+'_'+(dataVal.replace(/-/g,'')||'')+'.pdf'
+    : 'PcD_ficha.pdf';
+  doc.save(nomeArq);
+}
+
+init();
+</script>
+</body>
+</html>

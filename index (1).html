@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador PcD — Login</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg: #f5f3ef;
+  --card: #ffffff;
+  --ink: #1c1a17;
+  --ink2: #5c5852;
+  --ink3: #9c9890;
+  --rule: #e8e4dc;
+  --accent: #2c4a3e;
+  --accent2: #3d6b5a;
+  --accent-lt: #e8f0ec;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family:'Source Sans 3', sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.login-wrap {
+  width:100%;
+  max-width:420px;
+  padding:24px;
+}
+.login-card {
+  background:var(--card);
+  border:1px solid var(--rule);
+  border-radius:16px;
+  padding:40px 36px;
+  box-shadow:0 4px 24px rgba(0,0,0,.07);
+}
+.logo-area {
+  text-align:center;
+  margin-bottom:32px;
+}
+.logo-icon {
+  width:56px;
+  height:56px;
+  background:var(--accent);
+  border-radius:14px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:26px;
+  margin-bottom:14px;
+}
+.logo-title {
+  font-family:'Playfair Display', serif;
+  font-size:20px;
+  font-weight:600;
+  color:var(--ink);
+  line-height:1.2;
+}
+.logo-sub {
+  font-size:11px;
+  color:var(--ink3);
+  margin-top:4px;
+  letter-spacing:.5px;
+  text-transform:uppercase;
+}
+.form-group {
+  margin-bottom:16px;
+}
+label {
+  display:block;
+  font-size:11px;
+  font-weight:600;
+  text-transform:uppercase;
+  letter-spacing:.8px;
+  color:var(--ink3);
+  margin-bottom:6px;
+}
+input {
+  width:100%;
+  border:1.5px solid var(--rule);
+  border-radius:8px;
+  padding:10px 14px;
+  font-size:14px;
+  font-family:'Source Sans 3', sans-serif;
+  color:var(--ink);
+  background:var(--bg);
+  transition:border .12s;
+}
+input:focus { outline:none; border-color:var(--accent2); background:#fff; }
+.btn-login {
+  width:100%;
+  background:var(--accent);
+  color:#fff;
+  border:none;
+  border-radius:8px;
+  padding:12px;
+  font-size:14px;
+  font-weight:600;
+  font-family:'Source Sans 3', sans-serif;
+  cursor:pointer;
+  transition:background .12s;
+  margin-top:8px;
+}
+.btn-login:hover { background:var(--accent2); }
+.btn-login:disabled { opacity:.5; cursor:not-allowed; }
+.msg-erro {
+  background:#fdf0f0;
+  border:1px solid #e0a0a0;
+  color:#8b1a1a;
+  border-radius:7px;
+  padding:10px 14px;
+  font-size:13px;
+  margin-top:14px;
+  display:none;
+}
+.rodape {
+  text-align:center;
+  margin-top:20px;
+  font-size:11px;
+  color:var(--ink3);
+}
+</style>
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="logo-area">
+      <div class="logo-icon">♿</div>
+      <div class="logo-title">Simulador PcD</div>
+      <div class="logo-sub">LC 142/2013 · Aposentadoria PcD</div>
+    </div>
+    <div class="form-group">
+      <label>E-mail</label>
+      <input type="email" id="email" placeholder="seu@email.com" autocomplete="username">
+    </div>
+    <div class="form-group">
+      <label>Senha</label>
+      <input type="password" id="senha" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn-login" id="btn-login" onclick="fazerLogin()">Entrar</button>
+    <div class="msg-erro" id="msg-erro"></div>
+  </div>
+  <div class="rodape">Mueller &amp; Linck Advocacia · Uso interno</div>
+</div>
+
+<script>
+const SUPA_URL = 'https://jygrhenqoupzszbhvpfj.supabase.co';
+const SUPA_KEY = 'sb_publishable_KzaCuupI3X-bYjcH-_L4OQ_jS2Iqwsj';
+const { createClient } = supabase;
+const sb = createClient(SUPA_URL, SUPA_KEY);
+
+// Se já logado, redireciona
+sb.auth.getSession().then(({ data }) => {
+  if (data.session) window.location.href = 'clientes.html';
+});
+
+async function fazerLogin() {
+  const email = document.getElementById('email').value.trim();
+  const senha = document.getElementById('senha').value;
+  const btn = document.getElementById('btn-login');
+  const erro = document.getElementById('msg-erro');
+
+  if (!email || !senha) { mostrarErro('Preencha e-mail e senha.'); return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Entrando...';
+  erro.style.display = 'none';
+
+  const { error } = await sb.auth.signInWithPassword({ email, password: senha });
+
+  if (error) {
+    mostrarErro('E-mail ou senha incorretos.');
+    btn.disabled = false;
+    btn.textContent = 'Entrar';
+  } else {
+    window.location.href = 'clientes.html';
+  }
+}
+
+function mostrarErro(msg) {
+  const el = document.getElementById('msg-erro');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') fazerLogin();
+});
+</script>
+</body>
+</html>

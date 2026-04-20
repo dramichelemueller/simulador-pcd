@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clientes — Simulador PcD</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Source+Sans+3:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --bg: #f5f3ef; --card: #ffffff; --ink: #1c1a17; --ink2: #5c5852; --ink3: #9c9890;
+  --rule: #e8e4dc; --accent: #2c4a3e; --accent2: #3d6b5a; --accent-lt: #e8f0ec;
+  --grave: #8b1a1a; --grave-bg: #fdf0f0; --medio: #7a4a10; --medio-bg: #fdf5e8;
+  --leve: #14367a; --leve-bg: #edf2fd;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Source Sans 3',sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; }
+header { background:var(--accent); color:#fff; padding:24px 40px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+.hd-left h1 { font-family:'Playfair Display',serif; font-size:22px; font-weight:600; }
+.hd-sub { font-size:11px; opacity:.5; margin-top:3px; letter-spacing:.5px; text-transform:uppercase; }
+.hd-right { display:flex; gap:10px; align-items:center; }
+.btn-hd { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22); color:#fff; border-radius:7px; padding:8px 16px; font-size:12px; font-family:'Source Sans 3',sans-serif; cursor:pointer; }
+.btn-hd:hover { background:rgba(255,255,255,.2); }
+.user-badge { background:rgba(255,255,255,.15); border-radius:6px; padding:4px 10px; font-size:12px; }
+.main { max-width:900px; margin:0 auto; padding:32px 24px; }
+.top-row { display:flex; gap:12px; margin-bottom:28px; flex-wrap:wrap; }
+.search-wrap { flex:1; min-width:200px; position:relative; }
+.search-wrap input { width:100%; border:1.5px solid var(--rule); border-radius:8px; padding:10px 14px 10px 38px; font-size:13px; font-family:'Source Sans 3',sans-serif; background:#fff; color:var(--ink); }
+.search-wrap input:focus { outline:none; border-color:var(--accent2); }
+.search-icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--ink3); }
+.btn-novo { background:var(--accent); color:#fff; border:none; border-radius:8px; padding:10px 20px; font-size:13px; font-weight:600; font-family:'Source Sans 3',sans-serif; cursor:pointer; white-space:nowrap; }
+.btn-novo:hover { background:var(--accent2); }
+.section-title { font-family:'Playfair Display',serif; font-size:18px; font-weight:600; margin-bottom:14px; }
+.clientes-lista { display:flex; flex-direction:column; gap:8px; }
+.cliente-card { background:var(--card); border:1px solid var(--rule); border-radius:10px; padding:16px 20px; display:flex; align-items:center; gap:14px; cursor:pointer; transition:all .14s; }
+.cliente-card:hover { border-color:var(--accent2); box-shadow:0 2px 10px rgba(44,74,62,.1); }
+.cc-avatar { width:42px; height:42px; border-radius:50%; background:var(--accent-lt); display:flex; align-items:center; justify-content:center; font-family:'Playfair Display',serif; font-size:17px; font-weight:700; color:var(--accent); flex-shrink:0; }
+.cc-info { flex:1; }
+.cc-nome { font-size:14px; font-weight:600; }
+.cc-meta { font-size:11.5px; color:var(--ink3); margin-top:2px; }
+.cc-arrow { color:var(--ink3); font-size:18px; }
+.empty-msg { text-align:center; padding:48px; color:var(--ink3); font-size:13px; border:2px dashed var(--rule); border-radius:10px; line-height:1.8; }
+.loading { text-align:center; padding:48px; color:var(--ink3); }
+.modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:200; align-items:center; justify-content:center; }
+.modal-overlay.open { display:flex; }
+.modal { background:var(--card); border-radius:14px; padding:32px; width:100%; max-width:440px; box-shadow:0 8px 40px rgba(0,0,0,.2); }
+.modal h2 { font-family:'Playfair Display',serif; font-size:19px; margin-bottom:22px; }
+.form-group { margin-bottom:14px; }
+.form-group label { display:block; font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:.7px; color:var(--ink3); margin-bottom:5px; }
+.form-group input, .form-group select { width:100%; border:1.5px solid var(--rule); border-radius:7px; padding:9px 12px; font-size:13px; font-family:'Source Sans 3',sans-serif; color:var(--ink); background:var(--bg); }
+.form-group input:focus, .form-group select:focus { outline:none; border-color:var(--accent2); background:#fff; }
+.modal-btns { display:flex; gap:10px; margin-top:22px; justify-content:flex-end; }
+.btn-cancel { background:var(--bg); border:1px solid var(--rule); color:var(--ink2); border-radius:7px; padding:9px 18px; font-size:13px; font-family:'Source Sans 3',sans-serif; cursor:pointer; }
+.btn-salvar { background:var(--accent); color:#fff; border:none; border-radius:7px; padding:9px 22px; font-size:13px; font-weight:600; font-family:'Source Sans 3',sans-serif; cursor:pointer; }
+.btn-salvar:hover { background:var(--accent2); }
+.msg-erro { background:#fdf0f0; border:1px solid #e0a0a0; color:#8b1a1a; border-radius:6px; padding:9px 12px; font-size:12px; margin-top:10px; display:none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd-left">
+    <h1>♿ Simulador PcD</h1>
+    <div class="hd-sub">LC 142/2013 · Aposentadoria PcD</div>
+  </div>
+  <div class="hd-right">
+    <span class="user-badge" id="user-email">...</span>
+    <button class="btn-hd" onclick="sair()">Sair</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="top-row">
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="busca" placeholder="Buscar cliente..." oninput="filtrar()">
+    </div>
+    <button class="btn-novo" onclick="abrirModal()">+ Novo Cliente</button>
+  </div>
+  <div class="section-title">Clientes</div>
+  <div class="clientes-lista" id="lista">
+    <div class="loading">Carregando...</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2>Novo Cliente</h2>
+    <div class="form-group">
+      <label>Nome completo</label>
+      <input type="text" id="nc-nome" placeholder="Nome do cliente">
+    </div>
+    <div class="form-group">
+      <label>Sexo</label>
+      <select id="nc-sexo">
+        <option value="F">Feminino</option>
+        <option value="M">Masculino</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Data de nascimento</label>
+      <input type="date" id="nc-nasc">
+    </div>
+    <div class="form-group">
+      <label>Observação (opcional)</label>
+      <input type="text" id="nc-obs" placeholder="Ex: grau grave desde nascimento">
+    </div>
+    <div class="msg-erro" id="modal-erro"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="fecharModal()">Cancelar</button>
+      <button class="btn-salvar" id="btn-salvar" onclick="criarCliente()">Criar e Simular</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPA_URL = 'https://jygrhenqoupzszbhvpfj.supabase.co';
+const SUPA_KEY = 'sb_publishable_KzaCuupI3X-bYjcH-_L4OQ_jS2Iqwsj';
+const { createClient } = supabase;
+const sb = createClient(SUPA_URL, SUPA_KEY);
+
+let todosClientes = [];
+
+async function init() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { window.location.href = 'index.html'; return; }
+  document.getElementById('user-email').textContent = session.user.email;
+  await carregarClientes();
+}
+
+async function carregarClientes() {
+  const { data, error } = await sb
+    .from('clientes_pcd')
+    .select('*')
+    .order('nome', { ascending: true });
+
+  const lista = document.getElementById('lista');
+  if (error) { lista.innerHTML = '<div class="empty-msg">Erro ao carregar clientes.</div>'; return; }
+
+  todosClientes = data || [];
+  renderLista(todosClientes);
+}
+
+function renderLista(clientes) {
+  const lista = document.getElementById('lista');
+  if (clientes.length === 0) {
+    lista.innerHTML = '<div class="empty-msg">Nenhum cliente cadastrado ainda.<br>Clique em <strong>+ Novo Cliente</strong> para começar.</div>';
+    return;
+  }
+  lista.innerHTML = clientes.map(c => {
+    const iniciais = c.nome.split(' ').slice(0,2).map(p => p[0]).join('').toUpperCase();
+    const sexoLbl = c.sexo === 'F' ? 'Feminina' : 'Masculino';
+    const nascLbl = c.data_nascimento ? ' · Nasc. ' + formatarData(c.data_nascimento) : '';
+    const obsLbl = c.observacao ? ' · ' + c.observacao : '';
+    return '<div class="cliente-card" onclick="abrirSimulador(' + JSON.stringify(c.id) + ')">' +
+      '<div class="cc-avatar">' + iniciais + '</div>' +
+      '<div class="cc-info">' +
+        '<div class="cc-nome">' + c.nome + '</div>' +
+        '<div class="cc-meta">' + sexoLbl + nascLbl + obsLbl + '</div>' +
+      '</div>' +
+      '<div class="cc-arrow">›</div>' +
+    '</div>';
+  }).join('');
+}
+
+function filtrar() {
+  const q = document.getElementById('busca').value.toLowerCase();
+  renderLista(todosClientes.filter(c => c.nome.toLowerCase().includes(q)));
+}
+
+function abrirSimulador(id) {
+  window.location.href = 'simulador.html?cliente=' + id;
+}
+
+function abrirModal() {
+  document.getElementById('modal').classList.add('open');
+  document.getElementById('nc-nome').focus();
+}
+
+function fecharModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('nc-nome').value = '';
+  document.getElementById('nc-nasc').value = '';
+  document.getElementById('nc-obs').value = '';
+  document.getElementById('modal-erro').style.display = 'none';
+}
+
+async function criarCliente() {
+  const nome = document.getElementById('nc-nome').value.trim();
+  const sexo = document.getElementById('nc-sexo').value;
+  const nasc = document.getElementById('nc-nasc').value;
+  const obs = document.getElementById('nc-obs').value.trim();
+  const erro = document.getElementById('modal-erro');
+  const btn = document.getElementById('btn-salvar');
+
+  if (!nome) { mostrarErro('Informe o nome do cliente.'); return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Salvando...';
+  erro.style.display = 'none';
+
+  const { data, error } = await sb.from('clientes_pcd').insert({
+    nome,
+    sexo,
+    data_nascimento: nasc || null,
+    observacao: obs || null
+  }).select().single();
+
+  btn.disabled = false;
+  btn.textContent = 'Criar e Simular';
+
+  if (error) { mostrarErro('Erro ao salvar. Tente novamente.'); return; }
+
+  fecharModal();
+  window.location.href = 'simulador.html?cliente=' + data.id;
+}
+
+function mostrarErro(msg) {
+  const el = document.getElementById('modal-erro');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function formatarData(str) {
+  if (!str) return '';
+  const [a, m, d] = str.split('-');
+  return d + '/' + m + '/' + a;
+}
+
+async function sair() {
+  await sb.auth.signOut();
+  window.location.href = 'index.html';
+}
+
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) fecharModal();
+});
+
+init();
+</script>
+</body>
+</html>
